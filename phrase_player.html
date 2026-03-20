@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フレーズ学習プレイヤー 55</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;700&family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e12;
+    --surface: #16161e;
+    --surface2: #1e1e2a;
+    --border: #2a2a3a;
+    --accent: #e8c96d;
+    --accent2: #7eb8f7;
+    --accent3: #b47ef7;
+    --accent4: #6ddbb4;
+    --text: #eeeef4;
+    --muted: #7a7a92;
+    --jp: #e8c96d;
+    --en: #7eb8f7;
+    --ko: #b47ef7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 48px;
+  }
+
+  /* background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,201,109,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,201,109,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(22px, 5vw, 34px);
+    color: var(--accent);
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+  }
+
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Main card */
+  .player-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    width: 100%;
+    max-width: 680px;
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  }
+
+  /* Progress bar */
+  .progress-bar-wrap {
+    height: 3px;
+    background: var(--border);
+    position: relative;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.3s ease;
+  }
+
+  /* Phrase display area */
+  .phrase-display {
+    padding: 36px 36px 24px;
+    min-height: 260px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+  }
+
+  .phrase-number {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .phrase-number span.cat-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .phrase-jp {
+    font-size: clamp(20px, 4vw, 28px);
+    font-weight: 700;
+    color: var(--jp);
+    margin-bottom: 16px;
+    line-height: 1.4;
+    min-height: 40px;
+  }
+
+  .phrase-en {
+    font-size: clamp(15px, 3vw, 20px);
+    color: var(--en);
+    margin-bottom: 10px;
+    line-height: 1.5;
+    font-weight: 300;
+    min-height: 30px;
+  }
+
+  .phrase-ko {
+    font-size: clamp(15px, 3vw, 20px);
+    color: var(--ko);
+    line-height: 1.5;
+    font-weight: 300;
+    min-height: 30px;
+  }
+
+  .phrase-point {
+    margin-top: 18px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-left: 3px solid var(--accent4);
+    border-radius: 0 8px 8px 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    transition: opacity 0.3s;
+  }
+
+  /* Step indicator */
+  .step-indicator {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 36px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .step-dot {
+    width: 28px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border);
+    transition: background 0.3s, transform 0.2s;
+  }
+  .step-dot.active { background: var(--accent); transform: scaleY(1.6); }
+  .step-dot.done { background: var(--muted); }
+
+  .step-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 18px;
+    letter-spacing: 0.08em;
+    padding: 0 36px 12px;
+    transition: color 0.3s;
+  }
+
+  /* Controls */
+  .controls {
+    padding: 20px 36px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    border: none;
+    cursor: pointer;
+    border-radius: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.95); }
+
+  .btn-icon {
+    width: 48px; height: 48px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 14px;
+    font-size: 18px;
+    justify-content: center;
+  }
+  .btn-icon:hover { background: var(--border); }
+
+  .btn-play {
+    width: 64px; height: 64px;
+    background: var(--accent);
+    color: #0e0e12;
+    border-radius: 50%;
+    font-size: 24px;
+    justify-content: center;
+    box-shadow: 0 0 24px rgba(232,201,109,0.3);
+  }
+  .btn-play:hover { background: #f5da8a; box-shadow: 0 0 32px rgba(232,201,109,0.5); }
+  .btn-play.playing { background: var(--accent2); box-shadow: 0 0 24px rgba(126,184,247,0.3); }
+
+  .btn-stop {
+    width: 48px; height: 48px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: #ff6b6b;
+    border-radius: 14px;
+    font-size: 18px;
+    justify-content: center;
+  }
+  .btn-stop:hover { background: rgba(255,107,107,0.1); }
+
+  /* Settings panel */
+  .settings {
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+    padding: 18px 36px;
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .setting-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .setting-item label {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.1em;
+  }
+
+  .setting-item input[type=range] {
+    width: 100px;
+    accent-color: var(--accent);
+  }
+
+  .setting-item select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    outline: none;
+  }
+
+  .setting-item span.val {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  /* Phrase list */
+  .phrase-list-wrap {
+    width: 100%;
+    max-width: 680px;
+    margin-top: 24px;
+  }
+
+  .list-header {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+
+  .phrase-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 380px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .phrase-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .phrase-item:hover { background: var(--surface2); border-color: var(--accent); }
+  .phrase-item.active { border-color: var(--accent); background: rgba(232,201,109,0.06); }
+
+  .phrase-item .num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 22px;
+  }
+
+  .phrase-item .jp-text {
+    font-size: 13px;
+    color: var(--text);
+    flex: 1;
+  }
+
+  .phrase-item .en-text {
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 200px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Speaking animation */
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232,201,109,0.2); }
+    50% { box-shadow: 0 0 0 12px rgba(232,201,109,0); }
+  }
+  .speaking { animation: pulse-glow 1s ease-in-out infinite; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeIn 0.35s ease forwards; }
+
+  .lang-highlight-jp { color: var(--jp) !important; }
+  .lang-highlight-en { color: var(--en) !important; }
+  .lang-highlight-ko { color: var(--ko) !important; }
+
+  /* Cat color dots */
+  .cat-基本     { color: #e87070; }
+  .cat-聞き返し { color: #7eb8f7; }
+  .cat-相槌     { color: #6ddbb4; }
+  .cat-自己表現 { color: var(--ko); }
+  .cat-トラブル { color: #f7a96d; }
+  .cat-会話術   { color: #6ddbb4; }
+
+  @media (max-width: 500px) {
+    .phrase-display { padding: 24px 20px 16px; }
+    .controls { padding: 16px 20px 20px; }
+    .settings { padding: 14px 20px; }
+    .step-indicator { padding: 12px 20px; }
+    .step-label { padding: 0 20px 10px; }
+    .phrase-en, .phrase-ko { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>フレーズ学習プレイヤー</h1>
+  <p>55 PHRASES · JP / EN / KO</p>
+</header>
+
+<div class="player-card">
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+  </div>
+
+  <div class="phrase-display" id="phraseDisplay">
+    <div class="phrase-number" id="phraseNumber">
+      <span>NO. —</span>
+      <span class="cat-badge" id="catBadge">—</span>
+    </div>
+    <div class="phrase-jp" id="phraseJp">▶ 再生ボタンを押してスタート</div>
+    <div class="phrase-en" id="phraseEn"></div>
+    <div class="phrase-ko" id="phraseKo"></div>
+    <div class="phrase-point" id="phrasePoint" style="display:none"></div>
+  </div>
+
+  <div class="step-indicator" id="stepIndicator">
+    <div class="step-dot" id="s0"></div>
+    <div class="step-dot" id="s1"></div>
+    <div class="step-dot" id="s2"></div>
+    <div class="step-dot" id="s3"></div>
+    <div class="step-dot" id="s4"></div>
+    <div class="step-dot" id="s5"></div>
+  </div>
+  <div class="step-label" id="stepLabel">— / —</div>
+
+  <div class="controls">
+    <button class="btn btn-icon" id="btnPrev" title="前へ">⏮</button>
+    <button class="btn btn-stop" id="btnStop" title="停止">■</button>
+    <button class="btn btn-play" id="btnPlay" title="再生 / 一時停止">▶</button>
+    <button class="btn btn-icon" id="btnNext" title="次へ">⏭</button>
+    <button class="btn btn-icon" id="btnRepeat" title="リピート" style="font-size:14px">🔁</button>
+  </div>
+
+  <div class="settings">
+    <div class="setting-item">
+      <label>リピート間隔</label>
+      <input type="range" id="pauseSlider" min="1" max="6" step="0.5" value="2">
+      <span class="val" id="pauseVal">2.0 秒</span>
+    </div>
+    <div class="setting-item">
+      <label>読み上げ速度</label>
+      <input type="range" id="rateSlider" min="0.6" max="1.4" step="0.1" value="0.9">
+      <span class="val" id="rateVal">0.9x</span>
+    </div>
+    <div class="setting-item">
+      <label>開始フレーズ</label>
+      <select id="startSelect"></select>
+    </div>
+    <div class="setting-item">
+      <label>カテゴリ</label>
+      <select id="catSelect">
+        <option value="all">すべて</option>
+        <option value="基本">基本 (1-30)</option>
+        <option value="聞き返し">聞き返し</option>
+        <option value="相槌">相槌</option>
+        <option value="自己表現">自己表現</option>
+        <option value="トラブル">トラブル</option>
+        <option value="会話術">会話術</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="phrase-list-wrap">
+  <div class="list-header">PHRASE LIST — クリックでジャンプ</div>
+  <div class="phrase-list" id="phraseList"></div>
+</div>
+
+<script>
+const PHRASES = [
+  {n:1,cat:"基本",jp:"お名前はなんですか？",en:"What is your name?",ko:"이름이 뭐예요?",pt:"相手の名前を繰り返して呼ぶと一気に親近感が生まれる"},
+  {n:2,cat:"基本",jp:"出身地はどこですか？",en:"Where are you from?",ko:"어디 출신이에요?",pt:"出身地を聞くと地元の食・観光・文化へ自然につながる"},
+  {n:3,cat:"基本",jp:"どこに住んでいますか？",en:"Where do you live?",ko:"어디에 살아요?",pt:"№2出身地とセットで使うと会話の流れが自然になる"},
+  {n:4,cat:"基本",jp:"元気ですか？",en:"How are you?",ko:"잘 지내요?",pt:"相手の答えに「それはよかった」「大変でしたね」と反応できると◎"},
+  {n:5,cat:"基本",jp:"あなたはどうですか？",en:"And you? How about you?",ko:"당신은요?",pt:"自分のことを話した後に必ず返す。キャッチボールの基本"},
+  {n:6,cat:"基本",jp:"はじめまして",en:"Nice to meet you.",ko:"처음 뵙겠습니다",pt:"英語ではYou tooと返すのがセット"},
+  {n:7,cat:"基本",jp:"何をしていますか？",en:"What do you do?",ko:"무엇을 하고 있어요?",pt:"What do you do?は職業を聞く定番。仕事・学業・旅行など話題が広がる"},
+  {n:8,cat:"基本",jp:"○○語を話しますか？",en:"Do you speak this language?",ko:"이 언어를 할 줄 알아요?",pt:"A little.（少し）やNot much.（あまり）など短い返答も覚えておこう"},
+  {n:9,cat:"基本",jp:"なぜ○○語を勉強していますか？",en:"Why are you studying this language?",ko:"왜 이 언어를 공부하고 있어요?",pt:"相手の動機を聞くと会話が深まる"},
+  {n:10,cat:"基本",jp:"なぜならその理由だからです",en:"Because of that reason.",ko:"왜냐하면 그 이유 때문이에요",pt:"理由を説明する基本形。Becauseの後はシンプルな単語でOK"},
+  {n:11,cat:"基本",jp:"どれくらい○○語を学んでいますか？",en:"How long have you been learning?",ko:"얼마나 배웠어요?",pt:"For about 6 months.など期間で答えるのがスタンダード"},
+  {n:12,cat:"基本",jp:"趣味はなんですか？",en:"What are your hobbies?",ko:"취미가 뭐예요?",pt:"相手の答えに「私も！」や「どんな○○が好きですか？」と深掘りを"},
+  {n:13,cat:"基本",jp:"○○したことはありますか？",en:"Have you ever done that?",ko:"그걸 한 적 있어요?",pt:"Yes/Noで答えやすいので相手が話しやすい。旅行・食・スポーツで使いやすい"},
+  {n:14,cat:"基本",jp:"○○してもいいですか？",en:"Is it okay if I do that?",ko:"그래도 될까요?",pt:"写真撮影・席の確認・手伝いを申し出る時にも使える"},
+  {n:15,cat:"基本",jp:"いつ○○しましたか？",en:"When did you do that?",ko:"언제 그걸 했어요?",pt:"過去の経験を深掘りするフォローアップ質問として有効"},
+  {n:16,cat:"基本",jp:"○○が好きですか？",en:"Do you like it?",ko:"그걸 좋아해요?",pt:"Yes/Noで答えやすい。好みを聞くと共通点が見つかりやすい"},
+  {n:17,cat:"基本",jp:"○○はどういう意味ですか？",en:"What does that mean?",ko:"그게 무슨 뜻이에요?",pt:"知らない言葉が出た時の最重要フレーズ。その場で語彙が増える"},
+  {n:18,cat:"基本",jp:"○○ができますか？",en:"Can you do that?",ko:"그걸 할 수 있어요?",pt:"スキルや能力を確認する表現"},
+  {n:19,cat:"基本",jp:"○○がありますか？",en:"Do you have that?",ko:"그거 있어요?",pt:"お店・施設・人に対して広く使える汎用表現。旅行中は特に頻出"},
+  {n:20,cat:"基本",jp:"もう一度言ってください",en:"Please say that again.",ko:"다시 한 번 말해 주세요",pt:"遠慮せず使うことが上達への近道"},
+  {n:21,cat:"基本",jp:"○○はいくらですか？",en:"How much is it?",ko:"얼마예요?",pt:"数字が聞き取れない場合は紙に書いてもらうと確実"},
+  {n:22,cat:"基本",jp:"○○に行きたいです",en:"I want to go there.",ko:"거기에 가고 싶어요",pt:"希望を伝える基本表現。道案内をお願いする前置きとしても使える"},
+  {n:23,cat:"基本",jp:"○○まではどうやって行きますか？",en:"How do I get there?",ko:"어떻게 가요?",pt:"答えが複雑な場合は地図アプリを見せながら聞くとスムーズ"},
+  {n:24,cat:"基本",jp:"どの○○ですか？",en:"Which one?",ko:"어느 거예요?",pt:"複数の選択肢から確認する表現。Which one?だけでも通じる"},
+  {n:25,cat:"基本",jp:"あの方はどなたですか？",en:"Who is that person?",ko:"저분은 누구예요?",pt:"丁寧な言い回しで初対面の場でも使いやすい"},
+  {n:26,cat:"基本",jp:"何時ですか？",en:"What time is it?",ko:"몇 시예요?",pt:"時計を見せてもらうジェスチャーと組み合わせると確実"},
+  {n:27,cat:"基本",jp:"おすすめの料理はなんですか？",en:"What dish do you recommend?",ko:"추천 요리가 뭐예요?",pt:"現地の人に聞くのが美味しいものに出会える一番の近道"},
+  {n:28,cat:"基本",jp:"これをください",en:"I will take this please.",ko:"이것을 주세요",pt:"指差しと組み合わせれば言語力ゼロでも通じる最強フレーズ"},
+  {n:29,cat:"基本",jp:"お会計をお願いします",en:"Check please.",ko:"계산해 주세요",pt:"手を軽く挙げながら言うと伝わりやすい"},
+  {n:30,cat:"基本",jp:"○○していただけますか？",en:"Could you do that for me?",ko:"그렇게 해 주실 수 있어요?",pt:"Can you～より丁寧。ビジネスや初対面ではこちらを使うと印象が良い"},
+  {n:31,cat:"聞き返し",jp:"ゆっくり話してもらえますか？",en:"Could you speak more slowly?",ko:"천천히 말해 줄 수 있어요?",pt:"最初期から必須。恥ずかしがらず使うのが上達の秘訣"},
+  {n:32,cat:"聞き返し",jp:"もう少し簡単に言ってもらえますか？",en:"Could you say that in simpler words?",ko:"좀 더 쉽게 말해 줄 수 있어요?",pt:"難しい表現を言い換えさせる"},
+  {n:33,cat:"聞き返し",jp:"○○ってどう言いますか？",en:"How do you say that?",ko:"그걸 어떻게 말해요?",pt:"単語が出ない時の救世主"},
+  {n:34,cat:"聞き返し",jp:"今、○○と言いましたか？",en:"Did you just say that?",ko:"방금 그렇게 말했어요?",pt:"聞き取り確認"},
+  {n:35,cat:"聞き返し",jp:"わかりました。わかりません",en:"I understand. I don't understand.",ko:"알겠어요. 모르겠어요.",pt:"基本中の基本"},
+  {n:36,cat:"相槌",jp:"そうなんですか？",en:"Really? Is that so?",ko:"정말요?",pt:"相槌の王様"},
+  {n:37,cat:"相槌",jp:"すごいですね！",en:"That's amazing!",ko:"대단하네요!",pt:"万能の感嘆"},
+  {n:38,cat:"相槌",jp:"私も同じです。私は違います",en:"Me too. I'm different.",ko:"저도 같아요. 저는 달라요.",pt:"共感・否定"},
+  {n:39,cat:"相槌",jp:"たとえばどんな○○ですか？",en:"What kind of example can you give?",ko:"예를 들면 어떤 거예요?",pt:"話を広げる"},
+  {n:40,cat:"相槌",jp:"それはいつからどのくらい続けていますか？",en:"Since when? How long have you been doing that?",ko:"언제부터 얼마나 계속하고 있어요?",pt:"深掘り質問"},
+  {n:41,cat:"自己表現",jp:"○○だと思います",en:"I think so.",ko:"그렇게 생각해요.",pt:"意見を言う基本形"},
+  {n:42,cat:"自己表現",jp:"○○が得意です。苦手です",en:"I'm good at it. I'm not good at it.",ko:"잘해요. 잘 못해요.",pt:"自己紹介の幅が広がる"},
+  {n:43,cat:"自己表現",jp:"最近○○にはまっています",en:"I've been really into this lately.",ko:"요즘 이것에 빠져 있어요.",pt:"話題作りに最強"},
+  {n:44,cat:"自己表現",jp:"○○が夢です",en:"That is my dream.",ko:"그게 꿈이에요.",pt:"深い会話への入口"},
+  {n:45,cat:"自己表現",jp:"○○が一番好きです",en:"I like this the most.",ko:"이걸 제일 좋아해요.",pt:"トップを言えると話が弾む"},
+  {n:46,cat:"トラブル",jp:"○○を探しています",en:"I'm looking for that.",ko:"그걸 찾고 있어요.",pt:"道・お店・人など汎用"},
+  {n:47,cat:"トラブル",jp:"助けてください",en:"Please help me!",ko:"도와주세요!",pt:"緊急時"},
+  {n:48,cat:"トラブル",jp:"○○はどこですか？",en:"Where is it?",ko:"어디에 있어요?",pt:"トイレ・出口など"},
+  {n:49,cat:"トラブル",jp:"アレルギーがあります",en:"I have an allergy.",ko:"알레르기가 있어요.",pt:"食事・医療で重要"},
+  {n:50,cat:"トラブル",jp:"領収書をください",en:"Could I have a receipt please?",ko:"영수증 주세요.",pt:"ビジネス渡航にも"},
+  {n:51,cat:"会話術",jp:"もっと教えてください",en:"Tell me more.",ko:"좀 더 말해 주세요.",pt:"これ一つで相手が話し続けてくれる。ネイティブが多用する"},
+  {n:52,cat:"会話術",jp:"なるほど。納得しました",en:"That makes sense.",ko:"그럴 수 있겠네요.",pt:"これを言えるだけで「会話できる人」感が一気に出る"},
+  {n:53,cat:"会話術",jp:"ちょっと考えさせてください",en:"Let me think.",ko:"좀 생각해 볼게요.",pt:"沈黙で負けない。間をつなぐ時間稼ぎの必須フレーズ"},
+  {n:54,cat:"会話術",jp:"つまりそういうことですか？",en:"So you mean that?",ko:"그러니까 그렇다는 거죠?",pt:"誤解を防ぐ＋会話が賢く見える。確認・言い換えに最適"},
+  {n:55,cat:"会話術",jp:"ところで。とにかく",en:"By the way. Anyway.",ko:"그런데. 아무튼.",pt:"話題転換・締めのコントロール。会話の主導権を握る"},
+];
+
+// State
+let currentIndex = 0;
+let isPlaying = false;
+let isPaused = false;
+let repeatMode = false;
+let stopRequested = false;
+let filteredPhrases = [...PHRASES];
+let currentFilteredIndex = 0;
+
+// Settings
+let pauseDuration = 2.0;
+let speechRate = 0.9;
+
+// DOM
+const phraseJp = document.getElementById('phraseJp');
+const phraseEn = document.getElementById('phraseEn');
+const phraseKo = document.getElementById('phraseKo');
+const phrasePoint = document.getElementById('phrasePoint');
+const phraseNumber = document.getElementById('phraseNumber');
+const catBadge = document.getElementById('catBadge');
+const stepLabel = document.getElementById('stepLabel');
+const progressBar = document.getElementById('progressBar');
+const btnPlay = document.getElementById('btnPlay');
+const btnStop = document.getElementById('btnStop');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const btnRepeat = document.getElementById('btnRepeat');
+const phraseList = document.getElementById('phraseList');
+const startSelect = document.getElementById('startSelect');
+const catSelect = document.getElementById('catSelect');
+const pauseSlider = document.getElementById('pauseSlider');
+const rateSlider = document.getElementById('rateSlider');
+
+const steps = [0,1,2,3,4,5].map(i => document.getElementById('s'+i));
+const STEP_LABELS = ['番号','日本語','英語（リピート）','韓国語（リピート）','まとめ読み上げ','次へ...'];
+
+// TTS voices
+let voices = [];
+let jaVoice, enVoice, koVoice;
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+  jaVoice = voices.find(v => v.lang.startsWith('ja')) || null;
+  enVoice = voices.find(v => v.lang.startsWith('en-US')) || voices.find(v => v.lang.startsWith('en')) || null;
+  koVoice = voices.find(v => v.lang.startsWith('ko')) || null;
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+function speak(text, lang, rate) {
+  return new Promise(resolve => {
+    if (!text) { resolve(); return; }
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = rate || speechRate;
+    if (lang === 'ja' && jaVoice) utter.voice = jaVoice;
+    else if (lang === 'en' && enVoice) utter.voice = enVoice;
+    else if (lang === 'ko' && koVoice) utter.voice = koVoice;
+    utter.lang = lang === 'ja' ? 'ja-JP' : lang === 'en' ? 'en-US' : 'ko-KR';
+    utter.onend = resolve;
+    utter.onerror = resolve;
+    speechSynthesis.speak(utter);
+  });
+}
+
+function wait(sec) {
+  return new Promise(resolve => setTimeout(resolve, sec * 1000));
+}
+
+function setStep(i) {
+  steps.forEach((s, idx) => {
+    s.className = 'step-dot' + (idx < i ? ' done' : idx === i ? ' active' : '');
+  });
+  stepLabel.textContent = STEP_LABELS[i] || '';
+}
+
+function highlightLang(lang) {
+  phraseJp.className = 'phrase-jp' + (lang === 'ja' ? ' lang-highlight-jp' : '');
+  phraseEn.className = 'phrase-en' + (lang === 'en' ? ' lang-highlight-en' : '');
+  phraseKo.className = 'phrase-ko' + (lang === 'ko' ? ' lang-highlight-ko' : '');
+}
+
+function displayPhrase(p) {
+  phraseNumber.innerHTML = `<span>NO. ${String(p.n).padStart(2,'0')}</span><span class="cat-badge cat-${p.cat}">${p.cat}</span>`;
+  phraseJp.textContent = p.jp;
+  phraseEn.textContent = p.en;
+  phraseKo.textContent = p.ko;
+  if (p.pt) {
+    phrasePoint.textContent = '💡 ' + p.pt;
+    phrasePoint.style.display = 'block';
+  } else {
+    phrasePoint.style.display = 'none';
+  }
+  const idx = filteredPhrases.indexOf(p);
+  progressBar.style.width = ((idx + 1) / filteredPhrases.length * 100) + '%';
+  highlightLang(null);
+  // list scroll
+  const listItems = phraseList.querySelectorAll('.phrase-item');
+  listItems.forEach((el, i) => {
+    el.classList.toggle('active', filteredPhrases[i] === p);
+  });
+  const activeEl = phraseList.querySelector('.phrase-item.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+async function playPhrase(p) {
+  if (stopRequested) return;
+  displayPhrase(p);
+
+  // Step 0: NO読み上げ
+  setStep(0);
+  await speak(`ナンバー ${p.n}`, 'ja');
+  if (stopRequested) return;
+  await wait(0.3);
+
+  // Step 1: 日本語
+  setStep(1);
+  highlightLang('ja');
+  await speak(p.jp, 'ja');
+  if (stopRequested) return;
+  await wait(pauseDuration);
+
+  // Step 2: 英語 + リピート間
+  setStep(2);
+  highlightLang('en');
+  await speak(p.en, 'en');
+  if (stopRequested) return;
+  await wait(pauseDuration);
+
+  // Step 3: 韓国語 + リピート間
+  setStep(3);
+  highlightLang('ko');
+  await speak(p.ko, 'ko');
+  if (stopRequested) return;
+  await wait(pauseDuration);
+
+  // Step 4: まとめ読み上げ
+  setStep(4);
+  highlightLang('ja');
+  await speak(p.jp, 'ja');
+  if (stopRequested) return;
+  highlightLang('en');
+  await speak(p.en, 'en');
+  if (stopRequested) return;
+  highlightLang('ko');
+  await speak(p.ko, 'ko');
+  if (stopRequested) return;
+  highlightLang(null);
+
+  setStep(5);
+  await wait(0.8);
+}
+
+async function startPlayback(fromIndex) {
+  isPlaying = true;
+  stopRequested = false;
+  btnPlay.classList.add('playing');
+  btnPlay.textContent = '⏸';
+
+  for (let i = fromIndex; i < filteredPhrases.length; i++) {
+    if (stopRequested) break;
+    currentFilteredIndex = i;
+    await playPhrase(filteredPhrases[i]);
+    if (stopRequested) break;
+  }
+
+  if (!stopRequested && repeatMode) {
+    currentFilteredIndex = 0;
+    await startPlayback(0);
+    return;
+  }
+
+  isPlaying = false;
+  btnPlay.classList.remove('playing');
+  btnPlay.textContent = '▶';
+  setStep(0);
+  stepLabel.textContent = '完了！';
+}
+
+function stopPlayback() {
+  stopRequested = true;
+  isPlaying = false;
+  speechSynthesis.cancel();
+  btnPlay.classList.remove('playing');
+  btnPlay.textContent = '▶';
+  setStep(0);
+  stepLabel.textContent = '停止';
+}
+
+btnPlay.addEventListener('click', () => {
+  if (isPlaying) {
+    stopPlayback();
+  } else {
+    const p = filteredPhrases[currentFilteredIndex] || filteredPhrases[0];
+    displayPhrase(p);
+    startPlayback(currentFilteredIndex);
+  }
+});
+
+btnStop.addEventListener('click', () => {
+  stopPlayback();
+  currentFilteredIndex = 0;
+  if (filteredPhrases[0]) displayPhrase(filteredPhrases[0]);
+});
+
+btnPrev.addEventListener('click', () => {
+  stopPlayback();
+  currentFilteredIndex = Math.max(0, currentFilteredIndex - 1);
+  displayPhrase(filteredPhrases[currentFilteredIndex]);
+  startPlayback(currentFilteredIndex);
+});
+
+btnNext.addEventListener('click', () => {
+  stopPlayback();
+  currentFilteredIndex = Math.min(filteredPhrases.length - 1, currentFilteredIndex + 1);
+  displayPhrase(filteredPhrases[currentFilteredIndex]);
+  startPlayback(currentFilteredIndex);
+});
+
+btnRepeat.addEventListener('click', () => {
+  repeatMode = !repeatMode;
+  btnRepeat.style.color = repeatMode ? 'var(--accent)' : '';
+  btnRepeat.title = repeatMode ? 'リピートON' : 'リピートOFF';
+});
+
+pauseSlider.addEventListener('input', () => {
+  pauseDuration = parseFloat(pauseSlider.value);
+  document.getElementById('pauseVal').textContent = pauseDuration.toFixed(1) + ' 秒';
+});
+
+rateSlider.addEventListener('input', () => {
+  speechRate = parseFloat(rateSlider.value);
+  document.getElementById('rateVal').textContent = speechRate.toFixed(1) + 'x';
+});
+
+catSelect.addEventListener('change', () => {
+  const val = catSelect.value;
+  filteredPhrases = val === 'all' ? [...PHRASES] : PHRASES.filter(p => p.cat === val);
+  currentFilteredIndex = 0;
+  buildList();
+  buildStartSelect();
+  if (filteredPhrases[0]) displayPhrase(filteredPhrases[0]);
+  stopPlayback();
+});
+
+startSelect.addEventListener('change', () => {
+  stopPlayback();
+  currentFilteredIndex = parseInt(startSelect.value) || 0;
+  if (filteredPhrases[currentFilteredIndex]) displayPhrase(filteredPhrases[currentFilteredIndex]);
+});
+
+function buildList() {
+  phraseList.innerHTML = '';
+  filteredPhrases.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'phrase-item' + (i === currentFilteredIndex ? ' active' : '');
+    el.innerHTML = `<span class="num">${String(p.n).padStart(2,'0')}</span><span class="jp-text">${p.jp}</span><span class="en-text">${p.en}</span>`;
+    el.addEventListener('click', () => {
+      stopPlayback();
+      currentFilteredIndex = i;
+      displayPhrase(p);
+      startPlayback(i);
+    });
+    phraseList.appendChild(el);
+  });
+}
+
+function buildStartSelect() {
+  startSelect.innerHTML = '';
+  filteredPhrases.forEach((p, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${String(p.n).padStart(2,'0')} ${p.jp.slice(0, 12)}…`;
+    startSelect.appendChild(opt);
+  });
+}
+
+// Init
+buildList();
+buildStartSelect();
+displayPhrase(filteredPhrases[0]);
+</script>
+</body>
+</html>
